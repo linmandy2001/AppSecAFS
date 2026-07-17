@@ -6,6 +6,7 @@ from jira_metrics.transform import (
     build_report,
     risk_score,
     severity_counts,
+    stale_findings,
     wow_delta,
 )
 
@@ -19,8 +20,12 @@ def make_finding(
     is_open=True,
     created_days_ago=1,
     resolved=False,
+    updated_days_ago=None,
+    assignee_name=None,
+    assignee_email=None,
 ):
     created = NOW - timedelta(days=created_days_ago)
+    updated = NOW - timedelta(days=updated_days_ago if updated_days_ago is not None else created_days_ago)
     return Finding(
         key=key,
         project=project,
@@ -29,7 +34,10 @@ def make_finding(
         status="Open" if is_open else "Done",
         is_open=is_open,
         created_at=created,
+        updated_at=updated,
         resolved_at=NOW if resolved else None,
+        assignee_name=assignee_name,
+        assignee_email=assignee_email,
     )
 
 
@@ -65,6 +73,34 @@ def test_aging_findings_flags_only_findings_over_sla():
 def test_aging_findings_excludes_closed_findings():
     findings = [make_finding("A-1", severity=Severity.CRITICAL, created_days_ago=100, is_open=False, resolved=True)]
     assert aging_findings(findings, as_of=NOW) == []
+
+
+def test_stale_findings_flags_only_open_tickets_idle_past_threshold():
+    findings = [
+        make_finding("A-1", updated_days_ago=20, assignee_name="Priya Nair"),  # stale
+        make_finding("A-2", updated_days_ago=3),  # fresh
+        make_finding("A-3", updated_days_ago=20, is_open=False, resolved=True),  # closed, excluded
+    ]
+    stale = stale_findings(findings, stale_days=14, as_of=NOW)
+    assert [s["key"] for s in stale] == ["A-1"]
+    assert stale[0]["days_since_update"] == 20
+    assert stale[0]["assignee_name"] == "Priya Nair"
+
+
+def test_stale_findings_threshold_is_inclusive():
+    findings = [make_finding("A-1", updated_days_ago=14)]
+    stale = stale_findings(findings, stale_days=14, as_of=NOW)
+    assert [s["key"] for s in stale] == ["A-1"]
+
+
+def test_stale_findings_sorted_most_idle_first():
+    findings = [
+        make_finding("A-1", updated_days_ago=15),
+        make_finding("A-2", updated_days_ago=40),
+        make_finding("A-3", updated_days_ago=20),
+    ]
+    stale = stale_findings(findings, stale_days=14, as_of=NOW)
+    assert [s["key"] for s in stale] == ["A-2", "A-3", "A-1"]
 
 
 def test_wow_delta_none_without_previous():

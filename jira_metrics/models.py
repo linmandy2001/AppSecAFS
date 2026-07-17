@@ -100,6 +100,8 @@ class Finding:
     updated_at: Optional[datetime] = None
     resolved_at: Optional[datetime] = None
     url: str = ""
+    assignee_name: Optional[str] = None
+    assignee_email: Optional[str] = None
 
     def age_days(self, as_of: Optional[datetime] = None) -> Optional[int]:
         """Days the finding has been open (or was open until resolution)."""
@@ -107,6 +109,13 @@ class Finding:
             return None
         end = self.resolved_at if (self.resolved_at and not self.is_open) else (as_of or utcnow())
         return (end - self.created_at).days
+
+    def days_since_update(self, as_of: Optional[datetime] = None) -> Optional[int]:
+        """Days since the issue last changed -- the "stale" clock (distinct
+        from age_days, which tracks time-since-created for SLA purposes)."""
+        if self.updated_at is None:
+            return None
+        return ((as_of or utcnow()) - self.updated_at).days
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -133,6 +142,8 @@ class Finding:
             updated_at=_parse_iso(d.get("updated_at")),
             resolved_at=_parse_iso(d.get("resolved_at")),
             url=d.get("url", ""),
+            assignee_name=d.get("assignee_name"),
+            assignee_email=d.get("assignee_email"),
         )
 
 

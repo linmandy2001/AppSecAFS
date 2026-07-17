@@ -63,6 +63,9 @@ class Config:
     # --- Metrics thresholds ------------------------------------------------
     risk_weights: dict[Severity, int] = field(default_factory=lambda: dict(DEFAULT_RISK_WEIGHTS))
     sla_days: dict[Severity, int] = field(default_factory=lambda: dict(DEFAULT_SLA_DAYS))
+    # Days of no Jira activity before an open ticket counts as "stale" for
+    # the ticket-triage-pinger (Project 3). Independent of sla_days above.
+    stale_days: int = 14
 
     # --- Storage -----------------------------------------------------------
     db_path: str = "jira_metrics/data/snapshots.db"
@@ -88,6 +91,7 @@ class Config:
                 "JIRA_METRICS_SNAPSHOT_DIR", "jira_metrics/data/snapshots"
             ),
             report_dir=os.environ.get("JIRA_METRICS_REPORT_DIR", "jira_metrics/data/reports"),
+            stale_days=int(os.environ.get("JIRA_STALE_DAYS", "14")),
         )
 
     def validate(self, require_auth: bool = True) -> None:

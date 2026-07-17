@@ -81,6 +81,38 @@ def aging_findings(
     return aged
 
 
+def stale_findings(
+    findings: list[Finding],
+    stale_days: int,
+    as_of: Optional[datetime] = None,
+) -> list[dict]:
+    """Open findings with no Jira activity (status/comment/field change) in
+    `stale_days` -- the ticket-triage-pinger's trigger, independent of the
+    created-date SLA aging clock above."""
+    as_of = as_of or utcnow()
+    stale = []
+    for finding in findings:
+        if not finding.is_open:
+            continue
+        days_idle = finding.days_since_update(as_of=as_of)
+        if days_idle is not None and days_idle >= stale_days:
+            stale.append(
+                {
+                    "key": finding.key,
+                    "project": finding.project,
+                    "repo": finding.repo,
+                    "severity": finding.severity.value if finding.severity else None,
+                    "summary": finding.summary,
+                    "assignee_name": finding.assignee_name,
+                    "assignee_email": finding.assignee_email,
+                    "days_since_update": days_idle,
+                    "url": finding.url,
+                }
+            )
+    stale.sort(key=lambda s: s["days_since_update"], reverse=True)
+    return stale
+
+
 def wow_delta(
     current_counts: dict[str, int], previous_counts: Optional[dict[str, int]]
 ) -> Optional[dict[str, int]]:

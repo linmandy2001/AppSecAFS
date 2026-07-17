@@ -26,6 +26,7 @@ DEFAULT_FIELDS = [
     "created",
     "updated",
     "resolutiondate",
+    "assignee",
 ]
 
 
@@ -144,6 +145,8 @@ def normalize_issue(raw: dict, config: Config) -> Finding:
     repo = _extract_label_value(labels, config.repo_label_prefix)
     source_tool = _extract_label_value(labels, config.tool_label_prefix)
 
+    assignee = fields.get("assignee") or {}
+
     return Finding(
         key=raw.get("key", ""),
         project=project_key,
@@ -159,6 +162,8 @@ def normalize_issue(raw: dict, config: Config) -> Finding:
         updated_at=parse_jira_datetime(fields.get("updated")),
         resolved_at=parse_jira_datetime(fields.get("resolutiondate")),
         url=f"{config.jira_base_url}/browse/{raw.get('key', '')}" if config.jira_base_url else "",
+        assignee_name=assignee.get("displayName"),
+        assignee_email=assignee.get("emailAddress"),
     )
 
 

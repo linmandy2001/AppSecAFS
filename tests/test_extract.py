@@ -53,6 +53,36 @@ def test_normalize_issue_marks_done_status_category_as_closed():
     assert finding.resolved_at is not None
 
 
+def test_normalize_issue_maps_assignee_name_and_email():
+    config = Config(project_keys=["APPSEC"])
+    raw = load_fixture_issues()[0]  # APPSEC-101, assigned to Priya Nair
+
+    finding = normalize_issue(raw, config)
+
+    assert finding.assignee_name == "Priya Nair"
+    assert finding.assignee_email == "priya.nair@example.com"
+
+
+def test_normalize_issue_handles_unassigned_ticket():
+    config = Config(project_keys=["APPSEC"])
+    raw = {
+        "key": "APPSEC-998",
+        "fields": {
+            "summary": "unassigned finding",
+            "status": {"name": "Open", "statusCategory": {"key": "new"}},
+            "priority": {"name": "Low"},
+            "labels": [],
+            "issuetype": {"name": "Vulnerability"},
+            "project": {"key": "APPSEC"},
+            "created": "2026-07-01T09:15:00.000+0000",
+            "assignee": None,
+        },
+    }
+    finding = normalize_issue(raw, config)
+    assert finding.assignee_name is None
+    assert finding.assignee_email is None
+
+
 def test_normalize_issue_uses_custom_severity_field_when_configured():
     config = Config(project_keys=["APPSEC"], severity_field_id="customfield_10099")
     raw = {
