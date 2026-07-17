@@ -74,6 +74,31 @@ Each run writes:
 - A timestamped + `latest.json` snapshot of raw findings (`jira_metrics/data/snapshots/`).
 - A timestamped + `latest.json` metrics report (`jira_metrics/data/reports/`) — **this is what Project 2 should read.**
 
+## Running on a schedule (GitHub Actions)
+
+`.github/workflows/jira-metrics.yml` runs the pipeline every Monday
+(`workflow_dispatch` also lets you trigger it manually) and commits
+`jira_metrics/data/` back to the repo at the end of each run.
+
+This matters because GitHub-hosted runners are **ephemeral** — each run gets
+a fresh VM that's discarded when the job finishes, so anything written to
+disk during the run is gone unless something persists it. Committing the
+snapshot DB + JSON back to the repo is that persistence: it's what gives
+next week's run a baseline to diff against for WoW deltas.
+
+Before it can run for real, set these as **repository secrets** (Settings →
+Secrets and variables → Actions):
+- `JIRA_BASE_URL`
+- `JIRA_EMAIL`
+- `JIRA_API_TOKEN`
+- `JIRA_PROJECT_KEYS`
+- `JIRA_SEVERITY_FIELD_ID` (optional — leave the secret unset if severity comes from the built-in `priority` field)
+
+Notes:
+- Scheduled (`cron`) triggers only fire off the default branch, so the weekly run won't fire until this workflow is merged there. Use **Run workflow** (`workflow_dispatch`) to test it from a feature branch first.
+- `jira_metrics/data/` stays in `.gitignore` for local/dry-run use; the workflow's commit step force-adds it (`git add -f`) so that automated commit is the only place it's tracked. Every run adds a new timestamped snapshot + report file, so the directory grows over time (~2 small JSON files/week) — fine for a long while, but worth pruning old timestamped files eventually if that becomes noisy.
+- The job runs `pytest` before calling Jira, so a broken pipeline fails loudly instead of silently committing bad data.
+
 ## Metrics
 
 - **Risk score**: `sum(weight[severity] * open_count[severity])`, default weights `Critical=10, High=5, Medium=2, Low=1`.

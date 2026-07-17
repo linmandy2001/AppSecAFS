@@ -1,0 +1,61 @@
+name: Jira AppSec Metrics
+
+# Scheduled (cron) triggers only ever fire off the default branch, so this
+# workflow won't run on schedule until it's merged there. Use the "Run
+# workflow" button (workflow_dispatch) to test it from any branch first.
+on:
+  schedule:
+    # Every Monday 13:00 UTC. GitHub-hosted runners are ephemeral -- nothing
+    # written to disk during the job survives past it -- so the last step
+    # below commits the snapshot DB/JSON back to the repo as this run's
+    # persistent state, giving the *next* run something to diff against.
+    - cron: "0 13 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jira-metrics
+  cancel-in-progress: false
+
+jobs:
+  run-metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements-dev.txt
+
+      - run: pytest -q
+
+      - name: Run Jira metrics pipeline
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECT_KEYS: ${{ secrets.JIRA_PROJECT_KEYS }}
+          # Safe to leave unset -- config.py treats an empty value as "use
+          # the default (priority field)".
+          JIRA_SEVERITY_FIELD_ID: ${{ secrets.JIRA_SEVERITY_FIELD_ID }}
+        run: python -m jira_metrics
+
+      - name: Commit snapshot + report back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # jira_metrics/data/ is gitignored for local/dry-run use -- force
+          # it in here so this automated commit is the one place it's tracked.
+          git add -f jira_metrics/data
+          if git diff --cached --quiet; then
+            echo "No metrics changes to commit."
+          else
+            git commit -m "chore: jira metrics snapshot $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
