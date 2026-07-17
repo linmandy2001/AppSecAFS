@@ -6,3 +6,6 @@ __pycache__/
 
 # Runtime snapshot/report data -- generated per run, not source.
 jira_metrics/data/
+
+# Generated decks -- output, not source. template.pptx is committed.
+deck_automation/output/

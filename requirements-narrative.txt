@@ -1,0 +1,3 @@
+# Optional -- only needed for `python -m deck_automation --narrative` (Phase 2).
+-r requirements.txt
+anthropic>=0.40
