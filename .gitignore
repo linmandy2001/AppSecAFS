@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.venv/
+
+# Runtime snapshot/report data -- generated per run, not source.
+jira_metrics/data/
